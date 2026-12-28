@@ -52,7 +52,6 @@ final class SensorEngine: ObservableObject {
                 lock.unlock()
 
                 if finished {
-                    self?.manager.stopAccelerometerUpdates()
                     continuation.resume(returning: result)
                 }
             }
