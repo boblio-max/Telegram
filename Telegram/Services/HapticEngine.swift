@@ -8,7 +8,7 @@ final class HapticEngine: ObservableObject {
     private var engine: CHHapticEngine?
 
     func prepare() {
-        guard CHHapticEngine בה supportsHaptics else {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
             status = "Haptics unavailable on this device"
             isAvailable = false
             return
