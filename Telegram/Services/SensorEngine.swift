@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import CoreMotion
 
 @MainActor
@@ -16,7 +17,7 @@ final class SensorEngine: ObservableObject {
         return queue
     }()
 
-    func startRecording(duration: TimeInterval = 2.0) async -> [AccelerationSample] {
+    func startRecording(duration: TimeInterval = 2.5) async -> [AccelerationSample] {
         guard manager.isAccelerometerAvailable else {
             status = "Accelerometer unavailable"
             return []
@@ -25,38 +26,33 @@ final class SensorEngine: ObservableObject {
 
         isRecording = true
         status = "Recording accelerometer"
-
-        let interval = 1.0 / 200.0
-        manager.accelerometerUpdateInterval = interval
+        manager.accelerometerUpdateInterval = 1.0 / 200.0
         samples = []
 
         let collected = await withCheckedContinuation { continuation in
             let lock = NSLock()
             var buffer: [AccelerationSample] = []
+            var didFinish = false
             let start = ProcessInfo.processInfo.systemUptime
 
             manager.startAccelerometerUpdates(to: queue) { [weak self] data, error in
-                if error != nil { return }
-                guard let data else { return }
-
+                guard error == nil, let data else { return }
                 let a = data.acceleration
-                let t = data.timestamp
                 let sample = AccelerationSample(
-                    timestamp: t,
+                    timestamp: data.timestamp,
                     x: a.x, y: a.y, z: a.z,
                     magnitude: sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
                 )
 
                 lock.lock()
                 buffer.append(sample)
-                let finished = t - start >= duration
+                let finished = data.timestamp - start >= duration && !didFinish
+                if finished { didFinish = true }
+                let result = finished ? buffer : []
                 lock.unlock()
 
                 if finished {
                     self?.manager.stopAccelerometerUpdates()
-                    lock.lock()
-                    let result = buffer
-                    lock.unlock()
                     continuation.resume(returning: result)
                 }
             }
