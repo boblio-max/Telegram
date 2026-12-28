@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @StateObject private var sensor = SensorEngine()
@@ -82,12 +83,11 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Record 10 loaded trials") {
                     Task {
+                        guard !isBusy else { return }
                         isBusy = true
                         for index in 1...10 {
-                            haptics.pulse()
-                            try? await Task.sleep(for: .milliseconds(120))
-                            await capture(label: "loaded_\(index)", isBaseline: false, pulseFirst: false)
-                            try? await Task.sleep(for: .milliseconds(250))
+                            await capture(label: "loaded_\(index)", isBaseline: false)
+                            try? await Task.sleep(for: .milliseconds(350))
                         }
                         isBusy = false
                     }
@@ -161,10 +161,9 @@ struct ContentView: View {
         }.font(.caption).foregroundStyle(.secondary)
     }
 
-    private func capture(label: String, isBaseline: Bool, pulseFirst: Bool = true) async {
-        guard !isBusy || label == "baseline" else { return }
-        isBusy = true
-        if pulseFirst { haptics.pulse(); try? await Task.sleep(for: .milliseconds(120)) }
+    private func capture(label: String, isBaseline: Bool) async {
+        let shouldPulse = true
+        if shouldPulse { haptics.pulse() }
         let samples = await sensor.startRecording(duration: 2.5)
         let features = SignalProcessor.features(from: samples)
         let summary = TrialSummary(
@@ -174,11 +173,8 @@ struct ContentView: View {
             decayRate: features.decayRatePerSecond, samples: samples
         )
         if isBaseline { baseline = summary } else { trials.append(summary) }
-        isBusy = false
     }
 }
-
-import UniformTypeIdentifiers
 
 struct CSVDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.commaSeparatedText] }
