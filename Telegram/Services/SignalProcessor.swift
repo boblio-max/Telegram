@@ -20,7 +20,7 @@ enum SignalProcessor {
 
         let times = samples.map(\\.timestamp)
         let duration = (times.last ?? 0) - (times.first ?? 0)
-        let intervals = zip(times.dropFirst(), times).map(-)
+        let intervals = zip(times.dropFirst(), times).map { $0 - $1 }
         let meanInterval = intervals.isEmpty ? 0 : intervals.reduce(0, +) / Double(intervals.count)
         let rate = meanInterval > 0 ? 1 / meanInterval : 0
 
